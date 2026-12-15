@@ -1,0 +1,745 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>打卡提醒</title>
+    <style>
+      :root {
+        --paper: #faf9f5;
+        --card: #ffffff;
+        --ink: #141413;
+        --ink-2: #57544c;
+        --ink-3: #8a867b;
+        --line: #e6e3d9;
+        --line-soft: #efede5;
+        --accent: #e63a22;
+        --accent-soft: #fdeeea;
+        --ok: #2e7d4f;
+        --ok-soft: #e9f4ec;
+        --warn: #9a6a00;
+        --warn-soft: #faf1da;
+        --btn-bg: #141413;
+        --btn-fg: #faf9f5;
+        --sheet-shadow: 0 -12px 40px rgba(20, 20, 19, 0.18);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --paper: #171614;
+          --card: #201e1b;
+          --ink: #f2f0e9;
+          --ink-2: #b8b4a8;
+          --ink-3: #847f72;
+          --line: #35322c;
+          --line-soft: #2a2823;
+          --accent: #ff6a52;
+          --accent-soft: #3d1f19;
+          --ok: #6fce95;
+          --ok-soft: #1d2f24;
+          --warn: #e5b95c;
+          --warn-soft: #332a14;
+          --btn-bg: #f2f0e9;
+          --btn-fg: #171614;
+          --sheet-shadow: 0 -12px 40px rgba(0, 0, 0, 0.55);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+        font-size: 16px;
+        line-height: 1.55;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      .serif { font-family: "Songti SC", "STSong", "Noto Serif SC", "SimSun", serif; }
+      button, input, select { font: inherit; color: inherit; }
+      button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+      .wrap { max-width: 640px; margin: 0 auto; padding: 22px 18px 40px; }
+
+      header.top { margin-bottom: 6px; }
+      header.top h1 { font-size: 30px; font-weight: 400; margin: 0 0 2px; letter-spacing: 0.02em; }
+      header.top .today-line { color: var(--ink-2); font-size: 14px; margin: 0; }
+      header.top .summary-line { margin: 10px 0 0; font-size: 15px; }
+      header.top .summary-line b { color: var(--accent); font-weight: 600; }
+
+      section { margin-top: 28px; }
+      section > h2 {
+        font-size: 15px; font-weight: 600; margin: 0 0 4px;
+        display: flex; align-items: baseline; gap: 8px;
+      }
+      section > h2 .count { color: var(--ink-3); font-weight: 400; font-size: 13px; }
+      .rule { border: 0; border-top: 1px solid var(--line); margin: 8px 0 0; }
+
+      .empty-note { color: var(--ink-3); font-size: 14px; padding: 14px 0 4px; margin: 0; }
+
+      .due-card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 14px 16px;
+        margin-top: 12px;
+      }
+      .due-card .row1 { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+      .due-card .name { font-size: 21px; }
+      .due-card .nth { color: var(--ink-2); font-size: 14px; white-space: nowrap; }
+      .due-card .window { margin-top: 4px; font-size: 15px; font-variant-numeric: tabular-nums; }
+      .due-card .meta { margin-top: 2px; color: var(--ink-2); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+      .due-card .meta .remain { font-weight: 600; color: var(--ink); }
+      .due-card .meta .remain.over { color: var(--accent); }
+      .badge {
+        display: inline-block; font-size: 12px; line-height: 1; padding: 4px 7px;
+        border-radius: 999px; vertical-align: 2px; margin-left: 6px; white-space: nowrap;
+      }
+      .badge.over { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+      .badge.soon { background: var(--warn-soft); color: var(--warn); font-weight: 600; }
+      .due-card .actions { margin-top: 12px; display: flex; gap: 10px; }
+      .btn {
+        min-height: 44px; padding: 10px 18px; border-radius: 8px; border: 1px solid transparent;
+        font-size: 15px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      }
+      .btn.primary { background: var(--btn-bg); color: var(--btn-fg); flex: 1; }
+      .btn.ghost { background: transparent; border-color: var(--line); color: var(--ink); }
+      .btn.danger { background: transparent; border-color: var(--line); color: var(--accent); }
+      .btn:active { opacity: 0.75; }
+
+      .soon-row {
+        display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+        padding: 12px 2px; border-bottom: 1px solid var(--line-soft);
+      }
+      .soon-row .who { font-size: 16.5px; }
+      .soon-row .who .nth { color: var(--ink-2); font-size: 13.5px; margin-left: 6px; }
+      .soon-row .when { text-align: right; font-size: 13.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .soon-row .when b { color: var(--ink); font-weight: 600; }
+
+      .person-row {
+        width: 100%; text-align: left; background: transparent; border: 0;
+        border-bottom: 1px solid var(--line-soft);
+        padding: 13px 2px; display: block; min-height: 44px;
+      }
+      .person-row .row1 { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+      .person-row .name { font-size: 18px; }
+      .person-row .prog { color: var(--ink-2); font-size: 13.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+      .person-row .next { margin-top: 2px; color: var(--ink-2); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+      .person-row .next .over { color: var(--accent); font-weight: 600; }
+      .person-row .next .done-all { color: var(--ok); font-weight: 600; }
+
+      .add-btn {
+        width: 100%; margin-top: 18px; min-height: 48px;
+        background: transparent; border: 1px dashed var(--ink-3); border-radius: 10px;
+        color: var(--ink); font-size: 16px;
+      }
+      .add-btn:active { opacity: 0.7; }
+
+      footer { margin-top: 36px; border-top: 1px solid var(--line); padding-top: 16px; }
+      footer p { color: var(--ink-3); font-size: 13px; margin: 0 0 12px; }
+      footer .btn { width: 100%; }
+
+      /* ---------- sheets & modal ---------- */
+      .sheet {
+        position: fixed; inset: 0; z-index: 40; background: var(--paper);
+        display: none;
+        transform: translateY(102%);
+        transition: transform 0.28s ease;
+        overflow-y: auto; overscroll-behavior: contain;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      .sheet.open { transform: translateY(0); }
+      @media (prefers-reduced-motion: reduce) { .sheet { transition: none; } }
+      .sheet .inner { max-width: 640px; margin: 0 auto; padding: 14px 18px 44px; }
+      .sheet-head { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+      .back-btn {
+        min-height: 44px; min-width: 44px; margin-left: -12px;
+        background: transparent; border: 0; font-size: 16px; color: var(--ink);
+        display: inline-flex; align-items: center; gap: 2px; padding: 8px 12px 8px 6px;
+      }
+      .sheet h2.name-big { font-size: 27px; font-weight: 400; margin: 6px 0 2px; }
+      .sheet .sub { color: var(--ink-2); font-size: 14px; margin: 0; font-variant-numeric: tabular-nums; }
+      .progress-track { height: 4px; background: var(--line-soft); border-radius: 999px; margin: 14px 0 4px; overflow: hidden; }
+      .progress-fill { height: 100%; background: var(--ink); border-radius: 999px; }
+      .progress-label { color: var(--ink-3); font-size: 12.5px; margin: 0 0 6px; font-variant-numeric: tabular-nums; }
+
+      .seg {
+        border-bottom: 1px solid var(--line-soft);
+        padding: 12px 0;
+        display: flex; gap: 10px; align-items: flex-start; justify-content: space-between;
+      }
+      .seg .info { min-width: 0; }
+      .seg .seg-n { font-size: 15.5px; font-weight: 600; }
+      .seg .seg-n .cur { color: var(--accent); font-weight: 600; font-size: 12.5px; margin-left: 6px; }
+      .seg .seg-window { font-size: 14.5px; font-variant-numeric: tabular-nums; margin-top: 1px; }
+      .seg .seg-meta { color: var(--ink-2); font-size: 13px; margin-top: 1px; font-variant-numeric: tabular-nums; }
+      .seg .seg-meta .over { color: var(--accent); font-weight: 600; }
+      .seg .seg-meta .actual { color: var(--ink); }
+      .seg .side { text-align: right; flex-shrink: 0; }
+      .status-chip { font-size: 13px; white-space: nowrap; }
+      .status-chip.done { color: var(--ok); font-weight: 600; }
+      .status-chip.doing { color: var(--ink); font-weight: 600; }
+      .status-chip.over { color: var(--accent); font-weight: 600; }
+      .status-chip.wait { color: var(--ink-3); }
+      .mini-btn {
+        margin-top: 6px; min-height: 38px; padding: 7px 14px; border-radius: 7px;
+        border: 1px solid var(--line); background: var(--card); font-size: 14px;
+      }
+      .mini-btn.solid { background: var(--btn-bg); color: var(--btn-fg); border-color: transparent; }
+      .delete-zone { margin-top: 30px; border-top: 1px solid var(--line); padding-top: 18px; }
+      .delete-zone .btn { width: 100%; }
+      .delete-zone .confirm-note { color: var(--accent); font-size: 13.5px; text-align: center; margin: 8px 0 0; }
+
+      .backdrop {
+        position: fixed; inset: 0; z-index: 60; background: rgba(10, 10, 9, 0.45);
+        display: none; align-items: flex-end; justify-content: center;
+      }
+      .backdrop.open { display: flex; }
+      .dialog {
+        background: var(--paper); width: 100%; max-width: 640px;
+        border-radius: 14px 14px 0 0; box-shadow: var(--sheet-shadow);
+        padding: 20px 18px calc(18px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      }
+      @media (min-width: 700px) {
+        .backdrop { align-items: center; padding: 20px; }
+        .dialog { border-radius: 14px; }
+      }
+      .dialog h3 { margin: 0 0 4px; font-size: 19px; font-weight: 600; }
+      .dialog .d-sub { color: var(--ink-2); font-size: 14px; margin: 0 0 16px; font-variant-numeric: tabular-nums; }
+      .field { margin-bottom: 14px; }
+      .field label { display: block; font-size: 13.5px; color: var(--ink-2); margin-bottom: 6px; }
+      .field input[type="text"], .field input[type="date"], .field input[type="number"] {
+        width: 100%; min-height: 48px; padding: 10px 12px;
+        border: 1px solid var(--line); border-radius: 8px; background: var(--card);
+        font-size: 16px; font-variant-numeric: tabular-nums;
+      }
+      .scheme-opts { display: grid; gap: 10px; }
+      .scheme-opt {
+        display: flex; gap: 10px; align-items: flex-start;
+        border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px;
+        background: var(--card); min-height: 48px; cursor: pointer;
+      }
+      .scheme-opt input { margin-top: 4px; width: 18px; height: 18px; accent-color: var(--ink); flex-shrink: 0; }
+      .scheme-opt .t { font-size: 15.5px; font-weight: 600; }
+      .scheme-opt .d { font-size: 13px; color: var(--ink-2); margin-top: 1px; }
+      .dialog .btn-row { display: flex; gap: 10px; margin-top: 18px; }
+      .dialog .btn-row .btn { flex: 1; }
+      .form-err { color: var(--accent); font-size: 13.5px; margin: 4px 0 0; display: none; }
+      .toast {
+        position: fixed; left: 50%; bottom: calc(26px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        transform: translateX(-50%) translateY(20px); z-index: 80;
+        background: var(--btn-bg); color: var(--btn-fg);
+        padding: 11px 20px; border-radius: 999px; font-size: 14.5px;
+        opacity: 0; pointer-events: none; transition: opacity 0.2s ease, transform 0.2s ease;
+        white-space: nowrap;
+      }
+      .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+      @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <h1 class="serif">打卡提醒</h1>
+        <p class="today-line" id="todayLine"></p>
+        <p class="summary-line" id="summaryLine"></p>
+      </header>
+
+      <section aria-labelledby="h-due">
+        <h2 id="h-due">现在要打卡 <span class="count" id="dueCount"></span></h2>
+        <hr class="rule" />
+        <div id="dueList"></div>
+      </section>
+
+      <section aria-labelledby="h-soon" id="soonSection">
+        <h2 id="h-soon">即将开始 <span class="count">30 天内</span></h2>
+        <hr class="rule" />
+        <div id="soonList"></div>
+      </section>
+
+      <section aria-labelledby="h-all">
+        <h2 id="h-all">全部人员 <span class="count" id="allCount"></span></h2>
+        <hr class="rule" />
+        <div id="allList"></div>
+        <button class="add-btn" id="addBtn" type="button">＋ 增加人员</button>
+      </section>
+
+      <footer>
+        <p>这个工具离线运行，不用联网、不用登录。打卡记录只保存在这台设备的浏览器里；清除浏览器数据会把记录一起清掉，重要记录请另行备份。</p>
+        <button class="btn ghost" id="exportBtn" type="button">导出离线文件（单个 HTML）</button>
+      </footer>
+    </div>
+
+    <!-- 人员详情 -->
+    <div class="sheet" id="detailSheet" role="dialog" aria-modal="true">
+      <div class="inner">
+        <div class="sheet-head">
+          <button class="back-btn" id="detailBack" type="button">‹ 返回</button>
+        </div>
+        <div id="detailBody"></div>
+      </div>
+    </div>
+
+    <!-- 标记 / 修改打卡 -->
+    <div class="backdrop" id="markBackdrop">
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="markTitle">
+        <h3 id="markTitle">标记打卡</h3>
+        <p class="d-sub" id="markSub"></p>
+        <div class="field">
+          <label for="markDate">实际打卡日期</label>
+          <input type="date" id="markDate" />
+        </div>
+        <div class="btn-row">
+          <button class="btn ghost" id="markCancel" type="button">取消</button>
+          <button class="btn primary" id="markSave" type="button">保存</button>
+        </div>
+        <div class="btn-row" id="markUndoRow" style="display:none">
+          <button class="btn danger" id="markUndo" type="button">撤销这次打卡</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 增加人员 -->
+    <div class="backdrop" id="addBackdrop">
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="addTitle">
+        <h3 id="addTitle">增加人员</h3>
+        <p class="d-sub">填第一次打卡日期，全部时间段会自动排好。</p>
+        <div class="field">
+          <label for="addName">姓名</label>
+          <input type="text" id="addName" autocomplete="off" placeholder="例如：王小明" />
+        </div>
+        <div class="field">
+          <label for="addAnchor">第一次打卡日期</label>
+          <input type="date" id="addAnchor" />
+        </div>
+        <div class="field">
+          <label>打卡方案</label>
+          <div class="scheme-opts">
+            <label class="scheme-opt">
+              <input type="radio" name="scheme" value="A" checked />
+              <span><span class="t">22 次方案</span><span class="d" style="display:block">先每月一次 ×12，再每两个月一次 ×6，最后每三个月一次 ×4，共 3 年</span></span>
+            </label>
+            <label class="scheme-opt">
+              <input type="radio" name="scheme" value="B" />
+              <span><span class="t">12 次方案</span><span class="d" style="display:block">先每两个月一次 ×6，再每三个月一次 ×4，最后每六个月一次 ×2，共 3 年</span></span>
+            </label>
+          </div>
+        </div>
+        <div class="field">
+          <label for="addDone">已经打卡的次数（没有就填 0）</label>
+          <input type="number" id="addDone" min="0" max="22" step="1" value="0" inputmode="numeric" />
+        </div>
+        <p class="form-err" id="addErr"></p>
+        <div class="btn-row">
+          <button class="btn ghost" id="addCancel" type="button">取消</button>
+          <button class="btn primary" id="addSave" type="button">添加</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+      "use strict";
+      /* 导出离线文件时，当前数据会被写进下面这一处，打开导出的文件即带最新记录。 */
+      var EMBEDDED = /*__EMBED__*/null;
+
+      var STORE_KEY = "daka-reminder-offline-v1";
+      var SCHEMES = {
+        A: { label: "22 次方案", total: 22, lengths: [1,1,1,1,1,1,1,1,1,1,1,1, 2,2,2,2,2,2, 3,3,3,3] },
+        B: { label: "12 次方案", total: 12, lengths: [2,2,2,2,2,2, 3,3,3,3, 6,6] }
+      };
+      var SEED = [
+        { name: "张鬟",   anchor: "2025-06-26", scheme: "A", doneCount: 15 },
+        { name: "沈利",   anchor: "2026-04-24", scheme: "A", doneCount: 8 },
+        { name: "文嵩",   anchor: "2024-11-19", scheme: "A", doneCount: 18 },
+        { name: "沈先桃", anchor: "2024-10-12", scheme: "A", doneCount: 19 },
+        { name: "陈思一", anchor: "2024-07-23", scheme: "A", doneCount: 19 },
+        { name: "梁龙见", anchor: "2026-11-05", scheme: "B", doneCount: 0 }
+      ];
+
+      /* ---------- 日期工具（全部按本地日期，不带时分） ---------- */
+      function parseD(s) { var p = s.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+      function fmtD(d) {
+        return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+      }
+      function fmtCN(d) { return d.getFullYear() + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日"; }
+      function fmtShort(d) { return (d.getMonth() + 1) + "月" + d.getDate() + "日"; }
+      function addMonths(d, n) {
+        var first = new Date(d.getFullYear(), d.getMonth() + n, 1);
+        var lastDay = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+        return new Date(first.getFullYear(), first.getMonth(), Math.min(d.getDate(), lastDay));
+      }
+      function diffDays(a, b) { return Math.round((b.getTime() - a.getTime()) / 86400000); }
+      function todayD() { var n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); }
+
+      /* ---------- 数据 ---------- */
+      var uidSeq = 1;
+      function seedState() {
+        return {
+          people: SEED.map(function (s) {
+            var done = {};
+            for (var i = 1; i <= s.doneCount; i++) done[i] = null; /* null = 预置已打卡，无实际日期 */
+            return { id: "seed" + (uidSeq++), name: s.name, anchor: s.anchor, scheme: s.scheme, done: done };
+          })
+        };
+      }
+      function loadState() {
+        if (EMBEDDED && EMBEDDED.people) { saveState(EMBEDDED); return EMBEDDED; }
+        try {
+          var raw = localStorage.getItem(STORE_KEY);
+          if (raw) { var st = JSON.parse(raw); if (st && st.people) return st; }
+        } catch (e) {}
+        var seed = seedState();
+        saveState(seed);
+        return seed;
+      }
+      function saveState(st) {
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(st)); } catch (e) {}
+      }
+      var state = loadState();
+      function persist() { saveState(state); }
+
+      /* ---------- 时间段计算 ---------- */
+      function segmentsOf(person) {
+        var anchor = parseD(person.anchor);
+        var lengths = SCHEMES[person.scheme].lengths;
+        var out = [], cum = 0;
+        for (var i = 0; i < lengths.length; i++) {
+          var start = addMonths(anchor, cum);
+          cum += lengths[i];
+          var end = new Date(addMonths(anchor, cum).getTime() - 86400000);
+          out.push({ n: i + 1, start: start, end: end, days: diffDays(start, end) + 1 });
+        }
+        return out;
+      }
+      function isDone(person, n) { return Object.prototype.hasOwnProperty.call(person.done, String(n)); }
+      function doneCount(person) { return Object.keys(person.done).length; }
+      function currentSeg(person, segs) {
+        for (var i = 0; i < segs.length; i++) if (!isDone(person, segs[i].n)) return segs[i];
+        return null;
+      }
+      function segStatus(person, seg, t) {
+        if (isDone(person, seg.n)) return "done";
+        if (t < seg.start) return "wait";
+        if (t > seg.end) return "over";
+        return "doing";
+      }
+
+      /* ---------- 渲染：首页 ---------- */
+      var $ = function (id) { return document.getElementById(id); };
+      function esc(s) {
+        return String(s).replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+      var WEEK = ["日", "一", "二", "三", "四", "五", "六"];
+
+      function render() {
+        var t = todayD();
+        $("todayLine").textContent = "今天 " + fmtCN(t) + " · 星期" + WEEK[t.getDay()];
+
+        var due = [], soon = [], all = [];
+        state.people.forEach(function (p) {
+          var segs = segmentsOf(p);
+          var cur = currentSeg(p, segs);
+          var item = { p: p, segs: segs, cur: cur, st: cur ? segStatus(p, cur, t) : "alldone" };
+          all.push(item);
+          if (cur && (item.st === "doing" || item.st === "over")) due.push(item);
+          if (cur && item.st === "wait" && diffDays(t, cur.start) <= 30) soon.push(item);
+        });
+        due.sort(function (a, b) { return a.cur.end - b.cur.end; });
+        soon.sort(function (a, b) { return a.cur.start - b.cur.start; });
+
+        $("summaryLine").innerHTML = due.length
+          ? "现在有 <b>" + due.length + " 人</b>在打卡区间内还没打卡"
+          : "现在没有人在打卡区间内待打卡";
+        $("dueCount").textContent = due.length ? due.length + " 人" : "";
+        $("allCount").textContent = state.people.length + " 人";
+
+        /* 现在要打卡 */
+        if (!due.length) {
+          $("dueList").innerHTML = '<p class="empty-note">暂时没有。有人进入打卡区间后会出现在这里。</p>';
+        } else {
+          $("dueList").innerHTML = due.map(function (it) {
+            var c = it.cur, over = it.st === "over";
+            var remain = diffDays(t, c.end);
+            var remainTxt = over
+              ? '<span class="remain over">已逾期 ' + (-remain) + " 天</span>"
+              : (remain === 0
+                  ? '<span class="remain over">今天截止</span>'
+                  : '<span class="remain">还剩 ' + remain + " 天</span>");
+            var badge = over
+              ? '<span class="badge over">已逾期</span>'
+              : (remain <= 7 ? '<span class="badge soon">快截止</span>' : "");
+            return '<article class="due-card">' +
+              '<div class="row1"><span class="name serif">' + esc(it.p.name) + badge + '</span>' +
+              '<span class="nth">第 ' + c.n + " 次 / 共 " + it.segs.length + " 次</span></div>" +
+              '<div class="window">' + fmtCN(c.start) + " – " + fmtCN(c.end) + "</div>" +
+              '<div class="meta">这一段共 ' + c.days + " 天 · " + remainTxt + "</div>" +
+              '<div class="actions">' +
+                '<button class="btn primary" type="button" data-mark="' + it.p.id + '">标记打卡</button>' +
+                '<button class="btn ghost" type="button" data-open="' + it.p.id + '">查看全部</button>' +
+              "</div></article>";
+          }).join("");
+        }
+
+        /* 即将开始 */
+        $("soonSection").style.display = soon.length ? "" : "none";
+        $("soonList").innerHTML = soon.map(function (it) {
+          var c = it.cur, d = diffDays(t, c.start);
+          return '<div class="soon-row"><span class="who serif">' + esc(it.p.name) +
+            '<span class="nth">第 ' + c.n + ' 次</span></span>' +
+            '<span class="when"><b>' + (d === 1 ? "明天" : d + " 天后") + "开始</b><br>" +
+            fmtShort(c.start) + " – " + fmtShort(c.end) + "</span></div>";
+        }).join("");
+
+        /* 全部人员 */
+        $("allList").innerHTML = all.map(function (it) {
+          var dc = doneCount(it.p), total = it.segs.length;
+          var next;
+          if (!it.cur) {
+            next = '<span class="done-all">全部打卡已完成</span>';
+          } else if (it.st === "over") {
+            next = "下一次 第 " + it.cur.n + " 次：" + fmtShort(it.cur.start) + " – " + fmtShort(it.cur.end) +
+              ' · <span class="over">已逾期 ' + diffDays(it.cur.end, t) + " 天</span>";
+          } else if (it.st === "doing") {
+            next = "正在第 " + it.cur.n + " 次：" + fmtShort(it.cur.start) + " – " + fmtShort(it.cur.end) +
+              " · 还剩 " + diffDays(t, it.cur.end) + " 天";
+          } else {
+            next = "下一次 第 " + it.cur.n + " 次：" + fmtCN(it.cur.start) + " 开始";
+          }
+          return '<button class="person-row" type="button" data-open="' + it.p.id + '">' +
+            '<span class="row1"><span class="name serif">' + esc(it.p.name) + "</span>" +
+            '<span class="prog">已打卡 ' + dc + " / " + total + " 次 ›</span></span>" +
+            '<span class="next">' + next + "</span></button>";
+        }).join("");
+      }
+
+      /* ---------- 详情 ---------- */
+      var detailId = null;
+      var sheetHideTimer = null;
+      function findPerson(id) {
+        for (var i = 0; i < state.people.length; i++) if (state.people[i].id === id) return state.people[i];
+        return null;
+      }
+      function openDetail(id) {
+        detailId = id;
+        renderDetail();
+        var sheet = $("detailSheet");
+        clearTimeout(sheetHideTimer);
+        sheet.style.display = "block";
+        /* 先渲染一帧再加 open 类，滑入动画才生效 */
+        void sheet.offsetHeight;
+        requestAnimationFrame(function () { sheet.classList.add("open"); });
+        sheet.scrollTop = 0;
+        document.body.style.overflow = "hidden";
+      }
+      function closeDetail() {
+        detailId = null;
+        var sheet = $("detailSheet");
+        sheet.classList.remove("open");
+        clearTimeout(sheetHideTimer);
+        sheetHideTimer = setTimeout(function () {
+          if (!sheet.classList.contains("open")) sheet.style.display = "none";
+        }, 300);
+        document.body.style.overflow = "";
+        render();
+      }
+      function renderDetail() {
+        var p = findPerson(detailId);
+        if (!p) { closeDetail(); return; }
+        var t = todayD();
+        var segs = segmentsOf(p);
+        var cur = currentSeg(p, segs);
+        var dc = doneCount(p), total = segs.length;
+        var html = '<h2 class="name-big serif">' + esc(p.name) + "</h2>" +
+          '<p class="sub">第一次打卡 ' + fmtCN(parseD(p.anchor)) + " · " + SCHEMES[p.scheme].label +
+          " · 全程到 " + fmtCN(segs[total - 1].end) + " 结束</p>" +
+          '<div class="progress-track"><div class="progress-fill" style="width:' + Math.round(dc / total * 100) + '%"></div></div>' +
+          '<p class="progress-label">已打卡 ' + dc + " 次 / 共 " + total + " 次</p>";
+
+        html += segs.map(function (s) {
+          var st = segStatus(p, s, t);
+          var done = st === "done";
+          var actual = done ? p.done[String(s.n)] : undefined;
+          var chip, meta, btn = "";
+          if (done) {
+            chip = '<span class="status-chip done">已打卡</span>';
+            meta = actual
+              ? '实际打卡：<span class="actual">' + fmtCN(parseD(actual)) + "</span>"
+              : "此前已打卡（无具体日期记录）";
+            btn = '<br><button class="mini-btn" type="button" data-edit="' + p.id + ":" + s.n + '">修改</button>';
+          } else if (st === "doing") {
+            var r = diffDays(t, s.end);
+            chip = '<span class="status-chip doing">进行中</span>';
+            meta = r === 0 ? '<span class="over">今天截止</span>' : "还剩 " + r + " 天";
+            btn = '<br><button class="mini-btn solid" type="button" data-markseg="' + p.id + ":" + s.n + '">标记打卡</button>';
+          } else if (st === "over") {
+            chip = '<span class="status-chip over">已逾期</span>';
+            meta = '<span class="over">已逾期 ' + diffDays(s.end, t) + " 天</span>";
+            btn = '<br><button class="mini-btn solid" type="button" data-markseg="' + p.id + ":" + s.n + '">标记打卡</button>';
+          } else {
+            chip = '<span class="status-chip wait">未开始</span>';
+            meta = diffDays(t, s.start) + " 天后开始";
+          }
+          var isCur = cur && s.n === cur.n;
+          return '<div class="seg"><div class="info">' +
+            '<div class="seg-n">第 ' + s.n + " 次" + (isCur && !done ? '<span class="cur">当前</span>' : "") + "</div>" +
+            '<div class="seg-window">' + fmtCN(s.start) + " – " + fmtCN(s.end) + "</div>" +
+            '<div class="seg-meta">共 ' + s.days + " 天 · " + meta + "</div></div>" +
+            '<div class="side">' + chip + btn + "</div></div>";
+        }).join("");
+
+        html += '<div class="delete-zone">' +
+          '<button class="btn danger" type="button" id="delBtn">删除这个人</button>' +
+          '<p class="confirm-note" id="delNote" style="display:none">再点一次「确认删除」，这个人的全部记录会被删掉</p></div>';
+
+        $("detailBody").innerHTML = html;
+        var delBtn = $("delBtn");
+        delBtn.addEventListener("click", function () {
+          if (delBtn.dataset.armed === "1") {
+            state.people = state.people.filter(function (x) { return x.id !== p.id; });
+            persist();
+            closeDetail();
+            showToast("已删除 " + p.name);
+          } else {
+            delBtn.dataset.armed = "1";
+            delBtn.textContent = "确认删除";
+            $("delNote").style.display = "";
+            setTimeout(function () {
+              if (delBtn.isConnected) { delBtn.dataset.armed = ""; delBtn.textContent = "删除这个人"; $("delNote").style.display = "none"; }
+            }, 4000);
+          }
+        });
+      }
+
+      /* ---------- 标记打卡弹窗 ---------- */
+      var markTarget = null; /* {personId, n} */
+      function openMark(personId, n) {
+        var p = findPerson(personId);
+        if (!p) return;
+        var segs = segmentsOf(p);
+        var seg = null;
+        segs.forEach(function (s) { if (s.n === n) seg = s; });
+        if (!seg) return;
+        markTarget = { personId: personId, n: n };
+        var done = isDone(p, n);
+        $("markTitle").textContent = done ? "修改打卡记录" : "标记打卡";
+        $("markSub").textContent = p.name + " · 第 " + n + " 次 · " + fmtCN(seg.start) + " – " + fmtCN(seg.end) + "（共 " + seg.days + " 天）";
+        var existing = done ? p.done[String(n)] : null;
+        $("markDate").value = existing || fmtD(todayD());
+        $("markUndoRow").style.display = done ? "" : "none";
+        $("markBackdrop").classList.add("open");
+      }
+      function closeMark() { markTarget = null; $("markBackdrop").classList.remove("open"); }
+      $("markCancel").addEventListener("click", closeMark);
+      $("markBackdrop").addEventListener("click", function (e) { if (e.target === this) closeMark(); });
+      $("markSave").addEventListener("click", function () {
+        if (!markTarget) return;
+        var v = $("markDate").value;
+        if (!v) { showToast("请先选日期"); return; }
+        var p = findPerson(markTarget.personId);
+        p.done[String(markTarget.n)] = v;
+        persist();
+        var label = p.name + " 第 " + markTarget.n + " 次已打卡";
+        closeMark();
+        if (detailId) renderDetail();
+        render();
+        showToast(label);
+      });
+      $("markUndo").addEventListener("click", function () {
+        if (!markTarget) return;
+        var p = findPerson(markTarget.personId);
+        delete p.done[String(markTarget.n)];
+        persist();
+        closeMark();
+        if (detailId) renderDetail();
+        render();
+        showToast("已撤销这次打卡");
+      });
+
+      /* ---------- 增加人员 ---------- */
+      function openAdd() {
+        $("addName").value = "";
+        $("addAnchor").value = fmtD(todayD());
+        $("addDone").value = "0";
+        $("addErr").style.display = "none";
+        document.querySelector('input[name="scheme"][value="A"]').checked = true;
+        $("addBackdrop").classList.add("open");
+      }
+      function closeAdd() { $("addBackdrop").classList.remove("open"); }
+      $("addBtn").addEventListener("click", openAdd);
+      $("addCancel").addEventListener("click", closeAdd);
+      $("addBackdrop").addEventListener("click", function (e) { if (e.target === this) closeAdd(); });
+      $("addSave").addEventListener("click", function () {
+        var name = $("addName").value.trim();
+        var anchor = $("addAnchor").value;
+        var scheme = document.querySelector('input[name="scheme"]:checked').value;
+        var total = SCHEMES[scheme].total;
+        var doneN = parseInt($("addDone").value, 10);
+        var err = $("addErr");
+        function fail(msg) { err.textContent = msg; err.style.display = ""; }
+        if (!name) return fail("请填姓名");
+        if (!anchor) return fail("请选择第一次打卡日期");
+        if (isNaN(doneN) || doneN < 0 || doneN > total) return fail("已打卡次数要在 0 到 " + total + " 之间");
+        var done = {};
+        for (var i = 1; i <= doneN; i++) done[i] = null;
+        state.people.push({ id: "p" + Date.now().toString(36), name: name, anchor: anchor, scheme: scheme, done: done });
+        persist();
+        closeAdd();
+        render();
+        showToast("已添加 " + name);
+      });
+
+      /* ---------- 导出离线文件 ---------- */
+      $("exportBtn").addEventListener("click", function () {
+        var token = "/" + "*__EMBED__*/" + "null";
+        var json = JSON.stringify(state).replace(/</g, "\\u003c");
+        var html = "<!doctype html>\n" + document.documentElement.outerHTML;
+        if (html.indexOf(token) !== -1) html = html.replace(token, json);
+        var blob = new Blob([html], { type: "text/html;charset=utf-8" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = "打卡提醒.html";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+        showToast("离线文件已导出，记录都在里面");
+      });
+
+      /* ---------- 全局点击委托 ---------- */
+      document.addEventListener("click", function (e) {
+        var markBtn = e.target.closest("[data-mark]");
+        if (markBtn) {
+          var p = findPerson(markBtn.getAttribute("data-mark"));
+          if (p) { var cur = currentSeg(p, segmentsOf(p)); if (cur) openMark(p.id, cur.n); }
+          return;
+        }
+        var segBtn = e.target.closest("[data-markseg],[data-edit]");
+        if (segBtn) {
+          var v = (segBtn.getAttribute("data-markseg") || segBtn.getAttribute("data-edit")).split(":");
+          openMark(v[0], parseInt(v[1], 10));
+          return;
+        }
+        var openBtn = e.target.closest("[data-open]");
+        if (openBtn) { openDetail(openBtn.getAttribute("data-open")); }
+      });
+      $("detailBack").addEventListener("click", closeDetail);
+
+      /* ---------- 提示 ---------- */
+      var toastTimer = null;
+      function showToast(msg) {
+        var el = $("toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { el.classList.remove("show"); }, 2400);
+      }
+
+      render();
+    </script>
+  </body>
+</html>
